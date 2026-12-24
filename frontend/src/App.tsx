@@ -12,6 +12,7 @@ import MeetingsList from "./pages/MeetingsList";
 import MeetingDetail from "./pages/MeetingDetail";
 import MeetingPlayer from "./pages/MeetingPlayer";
 import SummarizeMeeting from "./pages/SummarizeMeeting";
+import ScreenRecord from "./pages/ScreenRecord";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminMeetingsList from "./pages/AdminMeetingsList";
 import AdminMeetingDetail from "./pages/AdminMeetingDetail";
@@ -39,6 +40,7 @@ const App = () => (
             <Route path="/meetings/:id" element={<MeetingDetail />} />
             <Route path="/meetings/:id/play" element={<MeetingPlayer />} />
             <Route path="/summarize" element={<SummarizeMeeting />} />
+            <Route path="/record" element={<ScreenRecord />} />
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/meetings" element={<AdminMeetingsList />} />
             <Route path="/admin/meetings/:id" element={<AdminMeetingDetail />} />

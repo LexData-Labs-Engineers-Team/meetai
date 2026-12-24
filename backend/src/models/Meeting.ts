@@ -1,5 +1,10 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 
+export const SPOKEN_LANGUAGES = ['english', 'bengali'] as const;
+export const SUMMARY_LANGUAGES = ['english', 'bengali'] as const;
+export type SpokenLanguage = (typeof SPOKEN_LANGUAGES)[number];
+export type SummaryLanguage = (typeof SUMMARY_LANGUAGES)[number];
+
 export interface IMeeting extends Document {
   userId: Types.ObjectId;
   firebaseUid: string;
@@ -8,10 +13,13 @@ export interface IMeeting extends Document {
   videoPath: string;
   videoUrl: string;
   thumbnailUrl?: string;
-  source: 'chrome-extension' | 'manual-upload';
+  source: 'chrome-extension' | 'manual-upload' | 'screen-recording';
   status: 'uploaded' | 'processing' | 'transcribing' | 'summarizing' | 'completed' | 'failed';
   errorMessage?: string;
   durationSeconds?: number;
+  progress: number; // 0-100 while processing
+  language: SpokenLanguage; // language spoken in the video
+  summaryLanguage: SummaryLanguage; // language the summary is written in
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,7 +59,7 @@ const MeetingSchema = new Schema<IMeeting>(
     },
     source: {
       type: String,
-      enum: ['chrome-extension', 'manual-upload'],
+      enum: ['chrome-extension', 'manual-upload', 'screen-recording'],
       required: true,
       index: true,
     },
@@ -66,6 +74,20 @@ const MeetingSchema = new Schema<IMeeting>(
     },
     durationSeconds: {
       type: Number,
+    },
+    progress: {
+      type: Number,
+      default: 0,
+    },
+    language: {
+      type: String,
+      enum: SPOKEN_LANGUAGES,
+      default: 'english',
+    },
+    summaryLanguage: {
+      type: String,
+      enum: SUMMARY_LANGUAGES,
+      default: 'english',
     },
   },
   {

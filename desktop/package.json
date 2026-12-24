@@ -1,0 +1,64 @@
+{
+  "name": "meetingmind-desktop",
+  "productName": "MeetingMind",
+  "version": "1.0.0",
+  "description": "MeetingMind desktop app: AI meeting summaries",
+  "author": "MeetingMind",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "stage": "node scripts/stage.mjs",
+    "start": "electron .",
+    "dev": "npm run stage && electron .",
+    "dist": "npm run stage && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.meetingmind.desktop",
+    "productName": "MeetingMind",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "staging/backend",
+        "to": "backend"
+      },
+      {
+        "from": "staging/backend/node_modules",
+        "to": "backend/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "staging/ollama",
+        "to": "ollama"
+      }
+    ],
+    "extraFiles": [
+      {
+        "from": "staging/vcruntime",
+        "to": "."
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "MeetingMind"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

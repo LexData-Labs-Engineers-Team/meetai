@@ -19,6 +19,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Downloaded AI models (Whisper) and the local SQLite database (meetings, transcripts,
+# summaries). Only the top-level folders: backend/src/models holds code.
+/models/
+/data/
+*.db
+*.db-wal
+*.db-shm
+
 # Uploads and media files
 uploads/
 *.mp4

@@ -8,6 +8,10 @@ import { MeetingReport } from "@/components/MeetingReport";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import api from "@/services/api";
+import { formatTime } from "@/lib/time";
+import { Progress } from "@/components/ui/progress";
+import { MeetingDownloadMenu } from "@/components/MeetingDownloadMenu";
+import type { ExportMeeting } from "@/lib/meetingExport";
 
 interface MeetingData {
   _id: string;
@@ -16,6 +20,7 @@ interface MeetingData {
   status: string;
   createdAt: string;
   durationSeconds: number;
+  progress?: number;
   videoUrl?: string;
   errorMessage?: string;
   transcripts?: any;
@@ -38,9 +43,17 @@ export default function MeetingDetail() {
     }
   }, [id]);
 
-  const fetchMeetingData = async () => {
+  // While the meeting is still processing, refresh it every 3 seconds to move the progress bar
+  const stillProcessing = !!meeting && meeting.status !== 'completed' && meeting.status !== 'failed';
+  useEffect(() => {
+    if (!stillProcessing) return;
+    const timer = setInterval(() => fetchMeetingData(true), 3000);
+    return () => clearInterval(timer);
+  }, [stillProcessing, id]);
+
+  const fetchMeetingData = async (silent = false) => {
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
       // Use API client instead of Supabase
       const response = await api.get(`/meetings/${id}`);
       const data = response.data;
@@ -67,6 +80,7 @@ export default function MeetingDetail() {
       setMeeting(meetingData);
     } catch (err: any) {
       console.error('Error fetching meeting:', err);
+      if (silent) return; // a missed background refresh is retried 3 seconds later
       // Handle ID format errors (e.g. valid mongo ID)
       if (err.response?.status === 404 || err.response?.status === 400) {
         setError('Meeting not found');
@@ -125,8 +139,7 @@ export default function MeetingDetail() {
 
   const formatDuration = (seconds: number | undefined) => {
     if (!seconds) return 'Unknown';
-    const minutes = Math.floor(seconds / 60);
-    return `${minutes} min`;
+    return formatTime(seconds);
   };
 
   const getStatusBadge = (status: string = 'unknown') => {
@@ -187,30 +200,40 @@ export default function MeetingDetail() {
               ))}
             </div>
           )}
-          {meeting.videoUrl && meeting.status === 'completed' && (
-            <Button
-              onClick={() => navigate(`/meetings/${id}/play`)}
-              className="rounded-xl mt-4"
-            >
-              <Play className="h-4 w-4 mr-2" />
-              Watch Recording
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-3 mt-4">
+            {meeting.videoUrl && meeting.status === 'completed' && (
+              <Button onClick={() => navigate(`/meetings/${id}/play`)} className="rounded-xl">
+                <Play className="h-4 w-4 mr-2" />
+                Watch Recording
+              </Button>
+            )}
+            <MeetingDownloadMenu
+              meetingId={meeting._id}
+              title={meeting.title}
+              status={meeting.status}
+              videoUrl={meeting.videoUrl}
+              data={{ ...meeting, summary, transcript } as ExportMeeting}
+            />
+          </div>
         </div>
 
         {/* Processing Status */}
-        {meeting.status !== 'completed' && (
-          <Card className="p-6 mb-6">
+        {meeting.status !== 'completed' && meeting.status !== 'failed' && (
+          <Card className="p-6 mb-6" role="status" aria-live="polite">
             <div className="flex items-center gap-4">
               <Loader2 className="h-6 w-6 animate-spin" />
-              <div>
-                <h3 className="font-semibold">Processing in progress...</h3>
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold">Processing in progress...</h3>
+                  <span className="text-sm font-medium tabular-nums">{meeting.progress ?? 0}%</span>
+                </div>
                 <p className="text-sm text-muted-foreground">
-                  {meeting.status === 'transcribing' && 'Extracting transcript from video...'}
-                  {meeting.status === 'summarizing' && 'Generating AI summary...'}
+                  {meeting.status === 'transcribing' && 'Converting speech to text...'}
+                  {meeting.status === 'summarizing' && 'Writing the summary...'}
                   {meeting.status === 'processing' && 'Processing your meeting...'}
-                  {meeting.status === 'uploaded' && 'Waiting to start processing...'}
+                  {meeting.status === 'uploaded' && 'Waiting to start: one video is processed at a time...'}
                 </p>
+                <Progress value={meeting.progress ?? 0} className="h-2 mt-3" aria-label={`Processing: ${meeting.progress ?? 0}%`} />
               </div>
             </div>
           </Card>
@@ -231,20 +254,26 @@ export default function MeetingDetail() {
           </Card>
         )}
 
-        {/* Meeting Report */}
+        {/* Meeting Report: clicking a time opens the recording at that moment */}
         {meeting.status === 'completed' && summary && transcript && (
           <MeetingReport
-            summary={summary.summaryText || summary.summary_text} // Support both for now if needed, but prefer camelCase
-            actionItems={summary.actionItems?.map((item: string) => ({
-              time: '0:00',
-              description: item
-            })) || []}
-            metrics={{
-              readScore: 78,
-              engagement: 76,
-              sentiment: summary.sentiment === 'positive' ? 85 : summary.sentiment === 'negative' ? 50 : 70
-            }}
+            summary={summary.summaryText || summary.summary_text}
+            keyPoints={summary.keyPoints || []}
+            chapters={summary.chapters || []}
+            actionItems={
+              summary.timedActionItems?.length
+                ? summary.timedActionItems
+                : (summary.actionItems || []).map((item: string) => ({ time: null, description: item }))
+            }
+            keyQuestions={summary.keyQuestions || []}
+            segments={transcript.segments || []}
             transcript={transcript.cleanedTranscript || transcript.rawTranscript}
+            stats={{
+              durationSeconds: meeting.durationSeconds,
+              wordCount: transcript.wordCount,
+              sentiment: summary.sentiment,
+            }}
+            onSeek={meeting.videoUrl ? (seconds) => navigate(`/meetings/${id}/play?t=${Math.floor(seconds)}`) : undefined}
           />
         )}
 
