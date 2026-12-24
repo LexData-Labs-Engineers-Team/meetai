@@ -1,0 +1,4 @@
+# Made by "npm run dist" (the installer and the files it is built from)
+release/
+staging/
+node_modules/

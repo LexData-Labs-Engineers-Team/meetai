@@ -19,6 +19,13 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Downloaded AI models and the local database (user data)
+/models/
+/data/
+*.db
+*.db-wal
+*.db-shm
+
 # Uploads and media files
 uploads/
 *.mp4
