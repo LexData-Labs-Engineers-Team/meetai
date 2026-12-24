@@ -24,7 +24,8 @@ const storage = multer.diskStorage({
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
   const allowedMimes = ['video/mp4', 'video/mov', 'video/avi', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
 
-  if (allowedMimes.includes(file.mimetype)) {
+  // Screen recordings arrive as e.g. "video/webm;codecs=vp8,opus": compare without the codecs part
+  if (allowedMimes.includes(file.mimetype.split(';')[0].trim())) {
     cb(null, true);
   } else {
     cb(new Error('Invalid file type. Only MP4, MOV, AVI, and WebM files are allowed.'));

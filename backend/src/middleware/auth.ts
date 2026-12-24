@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { firebaseAuth } from '../config/firebase.js';
-import { User } from '../models/User.js';
+import { findUserByFirebaseUid, findUserByEmail, createUser, updateUser } from '../db/index.js';
 import jwt from 'jsonwebtoken';
 
 export interface AuthRequest extends Request {
@@ -26,9 +26,6 @@ export const authenticateUser = async (
     }
 
     const token = authHeader.split('Bearer ')[1];
-
-    // Debug logging
-    console.log('[Auth] Verifying token:', token.substring(0, 20) + '...');
 
     let decodedToken: any;
     let isExtensionToken = false;
@@ -72,7 +69,7 @@ export const authenticateUser = async (
     }
 
     // Get user from database
-    let user = await User.findOne({ firebaseUid: decodedToken.uid });
+    let user = findUserByFirebaseUid(decodedToken.uid);
 
     // If user doesn't exist in DB, create them (only for Firebase flows usually)
     if (!user) {
@@ -83,20 +80,25 @@ export const authenticateUser = async (
         return;
       }
 
-      user = await User.create({
-        firebaseUid: decodedToken.uid,
-        email: decodedToken.email,
-        displayName: decodedToken.name || decodedToken.email?.split('@')[0],
-        photoURL: decodedToken.picture,
-        role: 'user',
-      });
+      // Same email under a new sign-in id (e.g. the Firebase account was recreated): keep the
+      // user and their meetings, just record the new id
+      const sameEmail = decodedToken.email ? findUserByEmail(decodedToken.email) : null;
+      user = sameEmail
+        ? updateUser(sameEmail._id, { firebaseUid: decodedToken.uid })!
+        : createUser({
+            firebaseUid: decodedToken.uid,
+            email: decodedToken.email || `${decodedToken.uid}@users.local`,
+            displayName: decodedToken.name || decodedToken.email?.split('@')[0],
+            photoURL: decodedToken.picture,
+            role: 'user',
+          });
     }
 
     // Attach user info to request
     req.user = {
       uid: decodedToken.uid,
       email: decodedToken.email,
-      userId: user._id.toString(),
+      userId: user._id,
       role: user.role,
     };
 

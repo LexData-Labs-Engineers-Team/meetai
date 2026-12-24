@@ -6,23 +6,39 @@ import dotenv from 'dotenv';
 // Load environment variables
 dotenv.config();
 
-// Validate environment variables
-if (!process.env.FIREBASE_PROJECT_ID || !process.env.FIREBASE_PRIVATE_KEY || !process.env.FIREBASE_CLIENT_EMAIL) {
-  throw new Error('Missing Firebase credentials in environment variables');
+const projectId = process.env.FIREBASE_PROJECT_ID;
+const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+
+if (!projectId || projectId.startsWith('your-')) {
+  throw new Error('Missing FIREBASE_PROJECT_ID in environment variables');
 }
 
-const serviceAccount = {
-  projectId: process.env.FIREBASE_PROJECT_ID,
-  privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-};
+// A real service-account key is needed only for Firebase Storage and user management.
+// Verifying users' ID tokens works with the project ID alone.
+const hasServiceAccount =
+  !!clientEmail &&
+  !clientEmail.includes('xxxxx') &&
+  !!privateKey &&
+  privateKey.includes('BEGIN PRIVATE KEY') &&
+  !privateKey.includes('\n...\n');
 
-// Initialize Firebase Admin
 if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
-    storageBucket: `${process.env.FIREBASE_PROJECT_ID}.appspot.com`,
-  });
+  if (hasServiceAccount) {
+    admin.initializeApp({
+      credential: admin.credential.cert({ projectId, clientEmail, privateKey } as admin.ServiceAccount),
+      storageBucket: `${projectId}.appspot.com`,
+    });
+  } else {
+    console.warn(
+      '⚠️  Firebase service account not set: running with project ID only. ' +
+        'Login verification works; Firebase Storage uploads will fall back to local storage.'
+    );
+    admin.initializeApp({
+      projectId,
+      storageBucket: `${projectId}.appspot.com`,
+    });
+  }
 }
 
 export const firebaseAuth = getAuth();

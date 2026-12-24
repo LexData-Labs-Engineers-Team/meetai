@@ -1,6 +1,8 @@
-import { LayoutDashboard, Video, Users, BarChart3, Settings, LogOut, Zap, Code, PanelLeftClose, PanelLeft, VideoIcon } from "lucide-react";
+import { LayoutDashboard, Video, Users, BarChart3, Settings, LogOut, Zap, Code, PanelLeftClose, PanelLeft, VideoIcon, MonitorPlay } from "lucide-react";
+import { useScreenRecorder } from "@/lib/screenRecorder";
 import { NavLink } from "@/components/NavLink";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Sidebar,
   SidebarContent,
@@ -21,6 +23,7 @@ const userItems = [
   { title: "Dashboard", url: "/userdashboard", icon: LayoutDashboard },
   { title: "My Meetings", url: "/meetings", icon: Video },
   { title: "Summarize Meetings", url: "/summarize", icon: Zap },
+  { title: "Screen Record", url: "/record", icon: MonitorPlay },
 ];
 
 const adminItems = [
@@ -38,6 +41,17 @@ export function AppSidebar() {
   const { open, toggleSidebar } = useSidebar();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
+  const isRecording = useScreenRecorder().status === "recording";
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate("/login", { replace: true });
+    }
+  };
 
   const items = isAdmin ? adminItems : userItems;
 
@@ -98,6 +112,13 @@ export function AppSidebar() {
                     >
                       <item.icon className="h-4 w-4 flex-shrink-0" />
                       {open && <span>{item.title}</span>}
+                      {item.url === "/record" && isRecording && (
+                        <span
+                          className="ml-auto h-2.5 w-2.5 rounded-full bg-red-600 animate-pulse"
+                          aria-label="Recording"
+                          title="Recording"
+                        />
+                      )}
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -137,7 +158,7 @@ export function AppSidebar() {
         <Button
           variant="ghost"
           className="w-full justify-start hover:bg-muted"
-          onClick={() => (window.location.href = "/")}
+          onClick={handleLogout}
         >
           <LogOut className="h-4 w-4" />
           {open && <span>Logout</span>}
