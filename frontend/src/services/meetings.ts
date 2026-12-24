@@ -9,9 +9,10 @@ export interface Meeting {
     date: string;
     duration?: string;
     participants?: number;
-    summary?: string;
+    summary?: string; // the start of the summary text (completed meetings)
     tags?: string[];
-    status: 'processing' | 'completed' | 'failed' | 'uploaded';
+    videoUrl?: string;
+    status: 'processing' | 'transcribing' | 'summarizing' | 'completed' | 'failed' | 'uploaded';
     createdAt: string;
 }
 

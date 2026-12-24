@@ -1,8 +1,14 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.js';
-import { User } from '../models/User.js';
-import { Meeting } from '../models/Meeting.js';
-import { MeetingAnalytics } from '../models/MeetingAnalytics.js';
+import {
+  analyticsTotals,
+  countMeetings,
+  countUsers,
+  findUserById,
+  listMeetingsWithOwner,
+  listUsers,
+  updateUser,
+} from '../db/index.js';
 
 export const getAllUsers = async (
   req: AuthRequest,
@@ -11,13 +17,8 @@ export const getAllUsers = async (
   try {
     const { limit = 20, offset = 0 } = req.query;
 
-    const users = await User.find()
-      .select('-__v')
-      .sort({ createdAt: -1 })
-      .limit(Number(limit))
-      .skip(Number(offset));
-
-    const total = await User.countDocuments();
+    const users = listUsers(Number(limit), Number(offset));
+    const total = countUsers();
 
     res.json({
       users,
@@ -37,18 +38,9 @@ export const getAllMeetings = async (
   try {
     const { status, limit = 20, offset = 0 } = req.query;
 
-    const query: any = {};
-    if (status) {
-      query.status = status;
-    }
-
-    const meetings = await Meeting.find(query)
-      .populate('userId', 'email displayName')
-      .sort({ createdAt: -1 })
-      .limit(Number(limit))
-      .skip(Number(offset));
-
-    const total = await Meeting.countDocuments(query);
+    const filter = { status: status ? String(status) : undefined };
+    const meetings = listMeetingsWithOwner(filter, Number(limit), Number(offset));
+    const total = countMeetings(filter);
 
     res.json({
       meetings,
@@ -66,21 +58,11 @@ export const getAnalytics = async (
   res: Response
 ): Promise<void> => {
   try {
-    const totalUsers = await User.countDocuments();
-    const totalMeetings = await Meeting.countDocuments();
-    const completedMeetings = await Meeting.countDocuments({ status: 'completed' });
-    const failedMeetings = await Meeting.countDocuments({ status: 'failed' });
-
-    const analytics = await MeetingAnalytics.aggregate([
-      {
-        $group: {
-          _id: null,
-          totalViews: { $sum: '$viewCount' },
-          totalShares: { $sum: '$shareCount' },
-          totalDownloads: { $sum: '$downloadCount' },
-        },
-      },
-    ]);
+    const totalUsers = countUsers();
+    const totalMeetings = countMeetings();
+    const completedMeetings = countMeetings({ status: 'completed' });
+    const failedMeetings = countMeetings({ status: 'failed' });
+    const analytics = analyticsTotals();
 
     res.json({
       users: {
@@ -92,11 +74,7 @@ export const getAnalytics = async (
         failed: failedMeetings,
         processing: totalMeetings - completedMeetings - failedMeetings,
       },
-      analytics: analytics[0] || {
-        totalViews: 0,
-        totalShares: 0,
-        totalDownloads: 0,
-      },
+      analytics,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -116,11 +94,7 @@ export const updateUserRole = async (
       return;
     }
 
-    const user = await User.findByIdAndUpdate(
-      userId,
-      { role },
-      { new: true }
-    );
+    const user = findUserById(userId) ? updateUser(userId, { role }) : null;
 
     if (!user) {
       res.status(404).json({ error: 'User not found' });

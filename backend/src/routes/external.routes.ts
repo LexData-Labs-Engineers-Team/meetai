@@ -1,7 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { authenticateUser, AuthRequest } from '../middleware/auth.js';
-import { User } from '../models/User.js';
-import { Meeting } from '../models/Meeting.js';
+import { createMeeting, findUserByFirebaseUid, MeetingStatus } from '../db/index.js';
 import { uploadToFirebase } from '../services/storage.service.js';
 import { processMeetingVideo } from '../services/meeting.service.js';
 import fs from 'fs';
@@ -53,7 +52,7 @@ router.post(
       }
 
       // Get user from database
-      const user = await User.findOne({ firebaseUid: userId });
+      const user = findUserByFirebaseUid(userId);
       if (!user) {
         res.status(404).json({ error: `User not found: ${userId}` });
         return;
@@ -90,7 +89,7 @@ router.post(
       const firebasePath = `meetings/${user.firebaseUid}/external-${externalId || Date.now()}-${fileName}`;
       let firebaseUrl: string;
       let storagePath: string = firebasePath; // Default to firebase path pattern
-      let uploadStatus = 'uploaded';
+      let uploadStatus: MeetingStatus = 'uploaded';
 
       try {
         firebaseUrl = await uploadToFirebase(localPath, firebasePath);
@@ -99,13 +98,13 @@ router.post(
         // Fallback: Use local file URL
         // Assuming backend serves 'uploads' folder statically
         const relativePath = path.relative(process.cwd(), localPath);
-        firebaseUrl = `http://localhost:5000/${relativePath.replace(/\\/g, '/')}`; // Convert windoes path
+        firebaseUrl = `${req.protocol}://${req.get('host')}/${relativePath.replace(/\\/g, '/')}`; // Convert Windows path
         storagePath = localPath;
         uploadStatus = 'processing'; // Use a valid status enum
       }
 
       // Create meeting record
-      const meeting = await Meeting.create({
+      const meeting = createMeeting({
         userId: user._id,
         firebaseUid: user.firebaseUid,
         title: title || fileName.replace(/\.[^/.]+$/, ''),
@@ -118,7 +117,7 @@ router.post(
       });
 
       // Start processing in background
-      processMeetingVideo(meeting._id.toString(), localPath).catch((error) => {
+      processMeetingVideo(meeting._id, localPath).catch((error) => {
         console.error('Background processing error:', error);
       });
 

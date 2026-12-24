@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>MeetingMind setup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { color-scheme: light; --ink: #111; --muted: #6b6b6b; --line: #e6e6e6; --ok: #15803d; --bad: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #fafafa; }
+  main { width: min(620px, 92vw); background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 32px 36px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: 28px; margin: 0 0 6px; }
+  p.lead { margin: 0 0 22px; color: var(--muted); line-height: 1.5; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+  .item { padding: 12px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+  .state { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .state.ok { color: var(--ok); }
+  .state.bad { color: var(--bad); }
+  .bar { height: 6px; background: #eee; border-radius: 99px; margin-top: 8px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--ink); width: 0; transition: width .4s; }
+  .err { font-size: 13px; color: var(--bad); margin-top: 6px; }
+  .box { margin-top: 22px; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; display: none; }
+  .box.show { display: block; }
+  .box.bad { background: #fef2f2; color: var(--bad); border: 1px solid #fecaca; }
+  .box.note { background: #f5f5f5; color: #333; }
+  .actions { margin-top: 22px; display: flex; gap: 10px; }
+  button { font: inherit; font-size: 14px; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--ink);
+           background: var(--ink); color: #fff; cursor: pointer; display: none; }
+  button.secondary { background: #fff; color: var(--ink); }
+  button.show { display: inline-block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Setting up MeetingMind</h1>
+  <p class="lead" id="lead">Checking the AI models&hellip;</p>
+  <div id="groups"></div>
+  <div class="box bad" id="error"></div>
+  <div class="box note" id="note"></div>
+  <div class="actions">
+    <button id="open">Open MeetingMind</button>
+    <button id="retry" class="secondary">Try again</button>
+  </div>
+</main>
+<script>
+  const GROUPS = [['english', 'English'], ['bengali', 'Bangla']];
+  const gb = (bytes) => (bytes / 1e9).toFixed(bytes >= 1e10 ? 0 : 1) + ' GB';
+  const $ = (id) => document.getElementById(id);
+  let leaving = false;
+
+  const stateText = (item) => {
+    if (item.status === 'ready') return ['Ready', 'ok'];
+    if (item.status === 'failed') return ['Failed', 'bad'];
+    if (item.status === 'downloading') {
+      const pct = item.totalBytes ? Math.floor((item.doneBytes / item.totalBytes) * 100) : 0;
+      return [`${pct}% · ${gb(item.doneBytes)} of ${item.totalBytes ? gb(item.totalBytes) : '…'}`, ''];
+    }
+    if (item.status === 'checking') return ['Checking…', ''];
+    return [`Waiting · ${item.totalBytes ? gb(item.totalBytes) : ''}`, ''];
+  };
+
+  const render = (s) => {
+    const left = s.items.filter((i) => i.status !== 'ready').reduce((n, i) => n + Math.max(0, i.totalBytes - i.doneBytes), 0);
+    $('lead').textContent = s.ready.english && s.ready.bengali
+      ? 'Everything is ready.'
+      : `MeetingMind downloads its AI models once, then works without this step. ` +
+        `This computer has ${s.ramGb} GB of memory, so it gets the ${s.smallPc ? 'compact models made for smaller PCs' : 'full-size models'}.` +
+        (left > 0 ? ` About ${gb(left)} left to download.` : '');
+
+    $('groups').innerHTML = GROUPS.map(([lang, title]) => {
+      const rows = s.items.filter((i) => i.language === lang).map((item) => {
+        const [text, cls] = stateText(item);
+        const pct = item.status === 'ready' ? 100 : item.totalBytes ? (item.doneBytes / item.totalBytes) * 100 : 0;
+        return `<div class="item"><div class="row"><span>${item.label}</span><span class="state ${cls}">${text}</span></div>` +
+          `<div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>` +
+          (item.status === 'failed' && item.error ? `<div class="err">${item.error.replace(/</g, '&lt;')}</div>` : '') + `</div>`;
+      }).join('');
+      return `<h2>${title}</h2>${rows}`;
+    }).join('');
+
+    $('error').textContent = s.error || '';
+    $('error').classList.toggle('show', !!s.error);
+    const failed = s.items.some((i) => i.status === 'failed');
+    $('retry').classList.toggle('show', failed && !s.busy);
+    $('open').classList.toggle('show', s.ready.english);
+
+    const bnWaiting = s.ready.english && !s.ready.bengali;
+    $('note').textContent = bnWaiting
+      ? 'English is ready, so you can start using MeetingMind now. The Bangla models keep downloading in the background; Bangla videos start as soon as they are done.'
+      : '';
+    $('note').classList.toggle('show', bnWaiting);
+
+    if (s.ready.english && s.ready.bengali && !leaving) {
+      leaving = true;
+      setTimeout(() => location.replace('/'), 800);
+    }
+  };
+
+  const poll = async () => {
+    try {
+      const res = await fetch('/api/setup/status', { cache: 'no-store' });
+      render(await res.json());
+    } catch {
+      $('lead').textContent = 'Waiting for MeetingMind to respond…';
+    }
+    if (!leaving) setTimeout(poll, 1000);
+  };
+
+  $('open').onclick = () => { leaving = true; location.replace('/'); };
+  $('retry').onclick = async () => {
+    $('retry').classList.remove('show');
+    await fetch('/api/setup/start', { method: 'POST' }).catch(() => undefined);
+  };
+  poll();
+</script>
+</body>
+</html>

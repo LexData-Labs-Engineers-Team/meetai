@@ -1,6 +1,6 @@
 import { Response, Request } from 'express';
 import { AuthRequest } from '../middleware/auth.js';
-import { User } from '../models/User.js';
+import { findUserByEmail, findUserByFirebaseUid, updateUser } from '../db/index.js';
 import admin from '../config/firebase.js';
 import jwt from 'jsonwebtoken';
 
@@ -22,7 +22,7 @@ export const login = async (
 
     console.log('[AUTH] Looking for user:', email.toLowerCase());
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = findUserByEmail(email);
 
     if (!user) {
       console.log('[AUTH] User not found:', email);
@@ -73,7 +73,7 @@ export const getCurrentUser = async (
   res: Response
 ): Promise<void> => {
   try {
-    const user = await User.findOne({ firebaseUid: req.user?.uid });
+    const user = findUserByFirebaseUid(req.user?.uid);
 
     if (!user) {
       res.status(404).json({ error: 'User not found' });
@@ -101,11 +101,8 @@ export const updateUserProfile = async (
   try {
     const { displayName, photoURL } = req.body;
 
-    const user = await User.findOneAndUpdate(
-      { firebaseUid: req.user?.uid },
-      { displayName, photoURL },
-      { new: true }
-    );
+    const existing = findUserByFirebaseUid(req.user?.uid);
+    const user = existing ? updateUser(existing._id, { displayName, photoURL }) : null;
 
     if (!user) {
       res.status(404).json({ error: 'User not found' });

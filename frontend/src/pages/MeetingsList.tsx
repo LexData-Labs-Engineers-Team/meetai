@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { meetingsAPI, Meeting } from "@/services/meetings";
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/use-toast";
+import { MeetingDownloadMenu } from "@/components/MeetingDownloadMenu";
 
 export default function MeetingsList() {
   const navigate = useNavigate();
@@ -149,6 +150,13 @@ export default function MeetingsList() {
                     >
                       View Summary
                     </Button>
+                    <MeetingDownloadMenu
+                      meetingId={meeting._id}
+                      title={meeting.title}
+                      status={meeting.status}
+                      videoUrl={meeting.videoUrl}
+                      className="flex-1"
+                    />
                     <Button
                       onClick={(e) => handleDelete(e, meeting._id)}
                       variant="ghost"

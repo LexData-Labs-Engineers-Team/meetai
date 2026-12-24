@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { authAPI } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { PageNavigation } from "./PageNavigation";
 
 export function Header() {
   const navigate = useNavigate();
@@ -91,8 +92,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="flex h-16 items-center px-6">
-        <div className="ml-auto flex items-center space-x-4">
+      <div className="flex h-16 items-center gap-4 px-6">
+        {firebaseUser && <PageNavigation />}
+        <div className="ml-auto flex flex-shrink-0 items-center space-x-4">
           {loading ? (
             <div className="h-8 w-8 rounded-full bg-muted animate-pulse" />
           ) : !firebaseUser ? (

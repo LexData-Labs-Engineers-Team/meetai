@@ -21,6 +21,10 @@ yarn-error.log*
 
 # Uploads and media files
 uploads/
+# Local SQLite database (meetings, transcripts, summaries)
+data/
+# Downloaded local AI models (Whisper)
+models/
 *.mp4
 *.mov
 *.avi
